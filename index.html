@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Kid Spelling & Phonics (single file)</title>
+<style>
+  :root{
+    --bg:#f7fbff; --card:#fff; --accent:#ffb857; --accent-2:#6ecb97;
+    --text:#123; --muted:#567; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,"Noto Sans",sans-serif;
+    background:linear-gradient(180deg,#e6f7ff 0%,var(--bg) 100%);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    padding:16px;
+  }
+  header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:1.1rem;margin:0}
+  .row{display:flex;gap:12px;align-items:center}
+  .btn{background:var(--accent);border:none;padding:10px 14px;border-radius:12px;color:#15212b;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+  .btn.secondary{background:var(--accent-2)}
+  .btn.ghost{background:transparent;border:1px solid rgba(0,0,0,.06)}
+  .container{display:grid;grid-template-columns:1fr;gap:12px;max-width:1100px;margin:0 auto}
+  .card{background:var(--card);padding:12px;border-radius:var(--radius);box-shadow:0 6px 20px rgba(16,24,40,.06)}
+  /* ADMIN area */
+  .admin{display:flex;flex-direction:column;gap:8px}
+  .admin .top{display:flex;gap:8px;flex-wrap:wrap}
+  input[type="text"]{padding:10px;border-radius:10px;border:1px solid #e9eef5;min-width:160px}
+  input[type=file]{display:block}
+  .items-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:8px}
+  .item{background:#f9fdff;border-radius:10px;padding:6px; text-align:center; font-size:.9rem}
+  .item img{width:100%;height:100px;object-fit:cover;border-radius:8px}
+  .tiny{font-size:.8rem;color:var(--muted)}
+  /* Main learning view */
+  .learn{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:18px}
+  .image-view{width:100%;max-width:520px;border-radius:16px;overflow:hidden; background:linear-gradient(180deg,#fff,#f2fbff);padding:14px}
+  .image-view img{width:100%;height:320px;object-fit:contain;border-radius:12px;background:#fff}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+  /* Games */
+  .games{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .game-card{padding:12px;border-radius:12px}
+  /* Type game */
+  .type-letters{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+  .letter{background:#fff;padding:10px 12px;border-radius:8px;min-width:26px;text-align:center;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+  /* Responsive */
+  @media (max-width:900px){
+    .games{grid-template-columns:1fr}
+    .image-view img{height:260px}
+  }
+  @media (max-width:520px){
+    body{padding:12px}
+    .image-view img{height:220px}
+    .btn{padding:10px;border-radius:10px}
+  }
+  footer{font-size:.85rem;color:var(--muted);text-align:center;margin-top:10px}
+  .status{font-size:.9rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Spelling & Phonics — Kid App</h1>
+    <div class="tiny">Responsive • Image-first • Phoneme playback</div>
+  </div>
+  <div class="row">
+    <button id="toggleMusic" class="btn ghost">Music: Off</button>
+    <button id="startListenChoose" class="btn secondary">Play Listen & Choose</button>
+    <button id="startTypeGame" class="btn">Play Type Game</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- Admin card -->
+  <section class="card admin" id="adminCard" aria-label="Parent admin">
+    <div class="top">
+      <label class="btn ghost" title="Take photo from camera">
+        Add Photo
+        <input id="fileInput" type="file" accept="image/*" capture="environment" style="display:none">
+      </label>
+      <input id="wordInput" type="text" placeholder="Type word for uploaded image (e.g., cat)">
+      <button id="addBtn" class="btn">Add item</button>
+      <div style="flex:1"></div>
+      <button id="clearAll" class="btn ghost">Clear All</button>
+    </div>
+    <div class="status" id="adminStatus">No items yet. Add photos + words.</div>
+
+    <div class="items-grid card" id="itemsGrid" style="margin-top:10px"></div>
+  </section>
+
+  <!-- Learning card -->
+  <section class="card learn" id="learnCard" aria-label="Learning area">
+    <div class="image-view" id="imageView">
+      <img id="mainImage" src="" alt="Item image" draggable="false">
+    </div>
+    <div class="controls">
+      <button id="showWordBtn" class="btn">Show Word</button>
+      <button id="speakBtn" class="btn secondary">Speak Word + Phonemes</button>
+      <button id="nextBtn" class="btn ghost">Next Image</button>
+    </div>
+    <div id="wordReveal" class="tiny" style="min-height:28px;margin-top:6px"></div>
+  </section>
+
+  <!-- Games card -->
+  <section class="card">
+    <h3 style="margin:0 0 8px 0">Games</h3>
+    <div class="games">
+      <div class="game-card card" id="listenChooseCard">
+        <h4 style="margin:6px 0">Listen & Choose</h4>
+        <div id="listenChooseArea" style="min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
+          <div id="lcImageRow" style="display:flex;gap:8px;width:100%;justify-content:center"></div>
+          <div class="tiny">Press Play to hear the word</div>
+          <div class="controls">
+            <button id="lcPlay" class="btn">Play</button>
+            <button id="lcNext" class="btn ghost">New Round</button>
+          </div>
+          <div id="lcFeedback" class="tiny"></div>
+        </div>
+      </div>
+
+      <div class="game-card card" id="typeCard">
+        <h4 style="margin:6px 0">Type the Word</h4>
+        <div id="typeArea" style="min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
+          <div id="typeImageWrap" style="width:100%;display:flex;justify-content:center">
+            <img id="typeImage" src="" alt="type image" style="width:180px;height:120px;object-fit:contain;border-radius:8px;background:#fff">
+          </div>
+          <input id="typeInput" type="text" placeholder="Type here" style="padding:8px;border-radius:8px;border:1px solid #e7eef8">
+          <div class="controls">
+            <button id="typeCheck" class="btn">Check</button>
+            <button id="typeSkip" class="btn ghost">Skip</button>
+          </div>
+          <div id="typeFeedback" class="tiny"></div>
+          <div id="letterReveal" class="type-letters" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div>Made for your child — store is local to browser. <span id="footerCount"></span></div>
+</footer>
+
+<script>
+/*
+ Single-file Kid Spelling & Phonics app
+ - localStorage key: kid_phonics_items
+ - Each item: { id, word (lowercase), imgData (base64), createdAt }
+ - Behavior rules:
+   * When image shown -> do NOT show spelling until "Show Word" tapped
+   * When speaking -> say full word (TTS) then phoneme sequence (phoneme method)
+   * Responsive, mobile-first
+*/
+
+// ----------------------------- Utilities & storage -----------------------------
+const STORAGE_KEY = 'kid_phonics_items_v1';
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function loadItems(){
+  try {
+    const j = localStorage.getItem(STORAGE_KEY);
+    return j ? JSON.parse(j) : [];
+  } catch(e){ return [];}
+}
+function saveItems(items){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function $(id){ return document.getElementById(id); }
+
+// Simple "phoneme" mapper (approximate). We use a grapheme->phoneme heuristic to
+// produce recognizable individual sounds (not perfect English G2P but good for kids).
+const PHONEME_MAP = {
+  // vowels (approx)
+  'a':'æ', 'e':'ɛ', 'i':'ɪ', 'o':'ɒ', 'u':'ʌ',
+  'y':'ɪ', 'ai':'eɪ','ea':'i','ee':'i','oa':'oʊ','oo':'u',
+  'ar':'ɑː','or':'ɔː','er':'ɜː','ir':'ɜː','ur':'ɜː',
+  // consonants common
+  'b':'b','c':'k','d':'d','f':'f','g':'g','h':'h','j':'dʒ','k':'k','l':'l','m':'m','n':'n',
+  'p':'p','q':'k','r':'r','s':'s','t':'t','v':'v','w':'w','x':'ks','z':'z','ch':'tʃ','sh':'ʃ','th':'θ'
+};
+
+// Very small function to derive an array of phoneme "tokens" from the word.
+// Priority: handle common digraphs, then single letters. Lowercase input expected.
+function wordToPhonemes(word){
+  const w = word.toLowerCase().trim();
+  if(!w) return [];
+  const tokens = [];
+  // handle some common multi-letter graphemes first
+  const pairs = ['ch','sh','th','ck','ph','wh','ng','qu','ai','ea','ee','oo','oa','ar','or','er','ir','ur'];
+  for(let i=0;i<w.length;){
+    let two = w.slice(i,i+2);
+    if(pairs.includes(two)){
+      tokens.push(two);
+      i+=2; continue;
+    }
+    tokens.push(w[i]);
+    i++;
+  }
+  // map tokens to readable phoneme strings (fallback to the token itself)
+  const phonemes = tokens.map(t => PHONEME_MAP[t] || t);
+  return phonemes;
+}
+
+// speak text with SpeechSynthesis and return Promise when finished
+function speakText(text, opts = {}){
+  return new Promise((resolve, reject)=>{
+    if(!('speechSynthesis' in window)){
+      // fallback: resolve immediately
+      resolve();
+      return;
+    }
+    const utter = new SpeechSynthesisUtterance(text);
+    if(opts.lang) utter.lang = opts.lang;
+    if(opts.rate) utter.rate = opts.rate;
+    if(opts.voice) utter.voice = opts.voice;
+    utter.onend = () => resolve();
+    utter.onerror = (e) => resolve(); // resolve even on error
+    window.speechSynthesis.speak(utter);
+  });
+}
+
+// play a short success/fail tone using WebAudio
+function playTone(freq=880, duration=0.12){
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type='sine';
+  o.frequency.value = freq;
+  o.connect(g); g.connect(audioCtx.destination);
+  g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.2, audioCtx.currentTime + 0.01);
+  o.start();
+  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+  setTimeout(()=>{ o.stop(); }, duration*1000 + 20);
+}
+
+// Background music generator (simple looping tone) - toggleable
+let musicOsc = null;
+let musicOn = false;
+function toggleMusic(state){
+  if(state === undefined) state = !musicOn;
+  musicOn = !!state;
+  if(musicOn){
+    musicOsc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    musicOsc.type='sine';
+    musicOsc.frequency.value = 220;
+    musicOsc.connect(g); g.connect(audioCtx.destination);
+    g.gain.value = 0.02;
+    musicOsc.start();
+    $('toggleMusic').innerText = 'Music: On';
+  } else {
+    if(musicOsc) { try { musicOsc.stop(); } catch(e){} musicOsc = null; }
+    $('toggleMusic').innerText = 'Music: Off';
+  }
+}
+
+// ----------------------------- UI & App logic -----------------------------
+let ITEMS = loadItems();
+let currentIndex = 0;
+let lcRound = null; // listen & choose round state
+let typeRound = null; // type game state
+
+const fileInput = $('fileInput'), wordInput = $('wordInput'), addBtn = $('addBtn'),
+      itemsGrid = $('itemsGrid'), adminStatus = $('adminStatus'),
+      mainImage = $('mainImage'), wordReveal = $('wordReveal'),
+      showWordBtn = $('showWordBtn'), speakBtn = $('speakBtn'), nextBtn = $('nextBtn'),
+      footerCount = $('footerCount'),
+      toggleMusicBtn = $('toggleMusic'),
+      startListenChoose = $('startListenChoose'), startTypeGame = $('startTypeGame'),
+      lcPlay = $('lcPlay'), lcNext = $('lcNext'), lcImageRow = $('lcImageRow'), lcFeedback = $('lcFeedback'),
+      typeImage = $('typeImage'), typeInput = $('typeInput'), typeCheck = $('typeCheck'),
+      typeSkip = $('typeSkip'), typeFeedback = $('typeFeedback'), letterReveal = $('letterReveal'),
+      lcPlayBtn = $('lcPlay');
+
+function refreshUI(){
+  ITEMS = loadItems();
+  // admin grid
+  itemsGrid.innerHTML = '';
+  if(ITEMS.length === 0) {
+    adminStatus.innerText = 'No items yet. Add photos + words.';
+  } else {
+    adminStatus.innerText = `${ITEMS.length} item(s). They are saved on this browser only.`;
+  }
+  ITEMS.forEach(it=>{
+    const el = document.createElement('div'); el.className='item';
+    el.innerHTML = `
+      <img src="${it.imgData}" alt="${it.word}">
+      <div style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin-top:6px">
+        <div style="text-align:left">
+          <div style="font-weight:700">${it.word}</div>
+          <div class="tiny">${new Date(it.createdAt).toLocaleString()}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <button class="btn ghost small" data-id="${it.id}" onclick="editItem('${it.id}')">Edit</button>
+          <button class="btn" data-id="${it.id}" onclick="deleteItem('${it.id}')">Delete</button>
+        </div>
+      </div>
+    `;
+    itemsGrid.appendChild(el);
+  });
+
+  // main view
+  footerCount.innerText = `Items: ${ITEMS.length}`;
+  if(ITEMS.length === 0){
+    mainImage.src = '';
+    mainImage.style.opacity = .3;
+    wordReveal.innerText = '';
+  } else {
+    currentIndex = currentIndex % ITEMS.length;
+    showMainImage(currentIndex);
+  }
+}
+window.editItem = function(id){
+  const it = ITEMS.find(x=>x.id===id);
+  if(!it) return;
+  const newWord = prompt('Edit word for this image', it.word);
+  if(newWord && newWord.trim()){
+    it.word = newWord.trim().toLowerCase();
+    saveItems(ITEMS);
+    refreshUI();
+  }
+}
+window.deleteItem = function(id){
+  if(!confirm('Delete this item?')) return;
+  ITEMS = ITEMS.filter(x=>x.id!==id);
+  saveItems(ITEMS);
+  refreshUI();
+}
+
+fileInput.addEventListener('change', async (e)=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const dataUrl = await fileToDataURL(f);
+  // preview in main image
+  mainImage.src = dataUrl;
+  mainImage.style.opacity = 1;
+  adminStatus.innerText = 'Photo ready. Type the word and press Add.';
+});
+
+async function fileToDataURL(file){
+  return new Promise((res,rej)=>{
+    const r = new FileReader();
+    r.onload = ()=>res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+addBtn.addEventListener('click', async ()=>{
+  const word = (wordInput.value||'').trim().toLowerCase();
+  const f = fileInput.files && fileInput.files[0];
+  if(!f){ alert('Please choose/take a photo first'); return; }
+  if(!word){ alert('Please type the word for the image'); return; }
+  const dataUrl = await fileToDataURL(f);
+  const item = { id: uid(), word, imgData: dataUrl, createdAt: Date.now() };
+  ITEMS.push(item);
+  saveItems(ITEMS);
+  wordInput.value=''; fileInput.value='';
+  refreshUI();
+});
+
+// next image button
+nextBtn.addEventListener('click', ()=>{
+  if(ITEMS.length===0) return;
+  currentIndex = (currentIndex + 1) % ITEMS.length;
+  wordReveal.innerText = '';
+  showMainImage(currentIndex);
+});
+
+function showMainImage(index){
+  if(ITEMS.length===0) {
+    mainImage.src='';
+    return;
+  }
+  const it = ITEMS[index];
+  mainImage.src = it.imgData;
+  mainImage.style.opacity = 1;
+  // default: hide word
+  wordReveal.innerHTML = '<div class="tiny">Word is hidden. Tap "Show Word" to reveal.</div>';
+}
+
+// Show Word behaviour: reveal spelling with letter highlighting & phoneme playback
+showWordBtn.addEventListener('click', async ()=>{
+  if(ITEMS.length===0) return;
+  const it = ITEMS[currentIndex];
+  if(!it) return;
+  revealWordWithAnimation(it.word);
+});
+
+// speak button: say full word then phonemes
+speakBtn.addEventListener('click', async ()=>{
+  if(ITEMS.length===0) return;
+  const it = ITEMS[currentIndex];
+  await speakWordThenPhonemes(it.word);
+});
+
+// reveal animation
+async function revealWordWithAnimation(word){
+  wordReveal.innerHTML = '';
+  const wrapper = document.createElement('div');
+  wrapper.style.display='flex';
+  wrapper.style.gap='6px';
+  wrapper.style.justifyContent='center';
+  for(const ch of word.split('')){
+    const sp = document.createElement('span'); sp.className='letter'; sp.innerText = ch;
+    sp.style.opacity = .2;
+    wrapper.appendChild(sp);
+  }
+  wordReveal.appendChild(wrapper);
+  // animate letters in sequence
+  const letters = Array.from(wrapper.children);
+  for(let i=0;i<letters.length;i++){
+    letters[i].style.transition='all 200ms ease';
+    letters[i].style.transform='translateY(-6px)';
+    letters[i].style.opacity=1;
+    await waitMs(140);
+    letters[i].style.transform='translateY(0)';
+  }
+  // play phonemes after reveal
+  await speakWordThenPhonemes(word);
+}
+
+function waitMs(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+// speak full word then phonemes sequentially
+async function speakWordThenPhonemes(word){
+  // ensure audio context resumed if needed (some browsers require user gesture)
+  try { await audioCtx.resume(); } catch(e){}
+  // full word (normal speech)
+  await speakText(word, {rate:0.95});
+  // small pause
+  await waitMs(220);
+  // phoneme tokens
+  const phonemes = wordToPhonemes(word);
+  // speak each phoneme as a short utterance
+  for(const p of phonemes){
+    // we speak the phoneme label (e.g., "k", "æ", "t")
+    // we add a short pause between phonemes
+    await speakText(p, {rate:1.0});
+    await waitMs(120);
+  }
+}
+
+// ----------------------------- Games: Listen & Choose -----------------------------
+function startListenChooseRound(){
+  if(ITEMS.length===0){
+    lcFeedback.innerText = 'Add at least one item to play.';
+    return;
+  }
+  // choose target
+  const targetIdx = Math.floor(Math.random()*ITEMS.length);
+  const target = ITEMS[targetIdx];
+  // choose two other random images (may repeat if not enough)
+  const choices = [target];
+  while(choices.length < 3){
+    const pick = ITEMS[Math.floor(Math.random()*ITEMS.length)];
+    if(!choices.find(c=>c.id === pick.id)) choices.push(pick);
+    if(ITEMS.length < 3 && choices.length === 1) { // avoid infinite loop
+      choices.push(pick);
+    }
+  }
+  // shuffle
+  shuffleArray(choices);
+  lcRound = { target, choices };
+  // render images
+  lcImageRow.innerHTML = '';
+  choices.forEach((c,idx)=>{
+    const btn = document.createElement('button');
+    btn.className='btn ghost';
+    btn.style.padding='6px';
+    btn.style.width='110px';
+    btn.style.height='110px';
+    btn.style.borderRadius='12px';
+    btn.style.display='flex';
+    btn.style.alignItems='center';
+    btn.style.justifyContent='center';
+    btn.style.background='#fff';
+    btn.innerHTML = `<img src="${c.imgData}" alt="${c.word}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">`;
+    btn.onclick = ()=> { checkLCChoice(c.id); };
+    lcImageRow.appendChild(btn);
+  });
+  lcFeedback.innerText = 'Press Play to hear the word';
+}
+
+lcPlay.addEventListener('click', async ()=>{
+  if(!lcRound) startListenChooseRound();
+  if(!lcRound) return;
+  lcFeedback.innerText = 'Playing...';
+  await speakWordThenPhonemes(lcRound.target.word);
+  lcFeedback.innerText = 'Choose the image that matches the word';
+});
+
+lcNext.addEventListener('click', ()=>{
+  startListenChooseRound();
+  lcFeedback.innerText = 'New round ready';
+});
+
+function checkLCChoice(id){
+  if(!lcRound) return;
+  if(id === lcRound.target.id){
+    lcFeedback.innerText = 'Correct! Well done';
+    playTone(1000,0.12);
+    // reveal the word on the main view for a moment
+    revealTemporaryWord(lcRound.target.word);
+  } else {
+    lcFeedback.innerText = 'Try again!';
+    playTone(240, 0.18);
+  }
+}
+
+function revealTemporaryWord(word){
+  const prev = wordReveal.innerHTML;
+  wordReveal.innerText = word;
+  setTimeout(()=> { wordReveal.innerHTML = prev; }, 2500);
+}
+
+// ----------------------------- Games: Type the Word -----------------------------
+function startTypeRound(){
+  if(ITEMS.length===0){
+    typeFeedback.innerText = 'Add items to play.';
+    return;
+  }
+  const it = ITEMS[Math.floor(Math.random()*ITEMS.length)];
+  typeRound = { target: it };
+  typeImage.src = it.imgData;
+  typeInput.value = '';
+  typeFeedback.innerText = 'Type the word for the image';
+  letterReveal.innerHTML = '';
+}
+
+typeCheck.addEventListener('click', ()=>{
+  if(!typeRound) return;
+  const guess = (typeInput.value||'').trim().toLowerCase();
+  const correct = typeRound.target.word.toLowerCase();
+  if(!guess){ typeFeedback.innerText = 'Please type something'; return; }
+  if(guess === correct){
+    typeFeedback.innerText = 'Correct! Revealing spelling...';
+    playTone(1200,0.12);
+    revealTypeWord(correct);
+  } else {
+    typeFeedback.innerText = 'Not correct. Try again or Skip';
+    playTone(220,0.18);
+  }
+});
+typeSkip.addEventListener('click', ()=>{
+  if(!typeRound) return;
+  typeFeedback.innerText = `Skipped — the word is "${typeRound.target.word}"`;
+  revealTypeWord(typeRound.target.word);
+});
+
+function revealTypeWord(word){
+  letterReveal.innerHTML = '';
+  for(const ch of word.split('')){
+    const el = document.createElement('div'); el.className='letter'; el.innerText = ch;
+    letterReveal.appendChild(el);
+  }
+  // play phonemes after small delay
+  speakWordThenPhonemes(word);
+}
+
+// ----------------------------- Helpers -----------------------------
+function shuffleArray(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+$('clearAll').addEventListener('click', ()=>{
+  if(!confirm('Delete ALL saved items? This cannot be undone.')) return;
+  ITEMS = []; saveItems(ITEMS); refreshUI();
+});
+
+// initial render
+refreshUI();
+
+// show main image first if items exist
+if(ITEMS.length>0) showMainImage(currentIndex);
+
+// small helper to reveal a word temporarily
+function revealTemporary(word, ms=1500){
+  const prev = wordReveal.innerHTML;
+  wordReveal.innerText = word;
+  setTimeout(()=>{ wordReveal.innerHTML = prev; }, ms);
+}
+
+// ----------------------------- Event bindings for games & music -----------------------------
+toggleMusicBtn.addEventListener('click', ()=>{ toggleMusic(); });
+startListenChoose.addEventListener('click', ()=>{ startListenChooseRound(); });
+startTypeGame.addEventListener('click', ()=>{ startTypeRound(); });
+lcNext.addEventListener('click', ()=>{ startListenChooseRound(); });
+
+// resume audio context on first user gesture for mobile browsers
+document.addEventListener('click', async function resumeAudio(){ try{ await audioCtx.resume(); }catch(e){} document.removeEventListener('click', resumeAudio); }, {once:true});
+
+// ----------------------------- small UX niceties -----------------------------
+// show a default placeholder image when nothing uploaded
+mainImage.addEventListener('error', ()=>{
+  mainImage.style.opacity = .35;
+  mainImage.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360"><rect width="100%" height="100%" fill="#f0fbff"/><text x="50%" y="50%" font-size="24" text-anchor="middle" fill="#9bb">No image yet</text></svg>`);
+});
+
+// helper: ensure user sees admin file input when clicking Add Photo label
+document.querySelector('label[title="Take photo from camera"]').addEventListener('click', ()=> fileInput.click());
+
+// preload simple instructions if empty
+if(ITEMS.length===0){
+  adminStatus.innerHTML = 'Tip: press <b>Add Photo</b>, take a picture, type the word, then press <b>Add item</b>.';
+}
+</script>
+</body>
+</html>
